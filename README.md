@@ -11,11 +11,11 @@ Three schools combined, scored 0–100:
 
 | Block | Weight | What it checks |
 |---|---|---|
-| Reverse Minervini trend template | 25 | Price < 50 < 150 < 200DMA, 200DMA falling, ≥30% below the 52-week high, RS percentile ≤ 30 |
-| Weinstein Stage 4 | 25 | Below a falling 30-week (≈150-day) MA, lower highs/lows, failed retest of the declining 20DMA (LPSY-style) or fresh breakdown |
-| O'Neil former leader | 20 | Prior advance ≥40% into the peak, late-stage failed base / head & shoulders / climax top, distribution volume |
-| Relative weakness | 15 | 2w/1m/3m underperformance vs SPY (capped), RS percentile |
-| Entry quality | 15 | Distance from declining 20DMA, stop distance, room to the 52-week low — **extended names are penalised, not chased** |
+| Reverse Minervini trend template | 20 | Price < 50 < 150 < 200DMA, 200DMA falling, ≥30% below the 52-week high, RS percentile ≤ 30 |
+| Weinstein Stage 4 | 15 | Below a falling 30-week (≈150-day) MA, lower highs/lows, failed retest of the declining 20DMA (LPSY-style) or fresh breakdown |
+| O'Neil former leader | 15 | Prior advance ≥40% into the peak, late-stage failed base / head & shoulders / climax top, distribution volume |
+| Relative weakness | 25 | 2w/1m/3m underperformance vs SPY (capped), RS percentile |
+| Entry quality | 25 | Distance from declining 20DMA, stop distance, room to the 52-week low — **extended names are penalised, not chased** |
 
 Funnel gates before scoring: price > $5, average dollar volume > $10M,
 50 < 150 < 200DMA with price below all three, 200DMA falling, ≥25% below the
