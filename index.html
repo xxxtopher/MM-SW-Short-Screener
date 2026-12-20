@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Screen — Reverse Minervini / Weinstein / O'Neil Scanner</title>
+<style>
+  :root{
+    --bg:#0a0d10; --panel:#12171c; --border:#232b33; --text:#f2f4f6;
+    --muted:#8b98a5; --amber:#f5a524; --amber-dim:#2b2212;
+    --red:#f6465d; --green:#2ebd85;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1135px;margin:0 auto;padding:36px 20px 48px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}
+  .eyebrow{color:var(--amber);font-size:11px;font-weight:700;letter-spacing:.18em;
+           text-transform:uppercase;margin-bottom:10px}
+  h1{margin:0 0 10px;font-size:40px;line-height:1.05}
+  .sub{color:var(--muted);font-size:15px;line-height:1.5;max-width:620px;margin:0}
+  .head-right{text-align:right;flex:none}
+  button{background:var(--amber);color:#111;border:0;border-radius:999px;
+         padding:10px 18px;font-weight:700;font-size:14px;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  .lastrun{color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+           font-size:12px;margin-top:10px}
+  .regime{margin-top:22px;border:1px solid var(--border);background:var(--panel);
+          border-radius:8px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 28px;
+          font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:var(--muted)}
+  .regime b{color:var(--amber);letter-spacing:.08em}
+  .regime span b{color:var(--text);letter-spacing:0}
+  .funnel{margin-top:16px;border:1px solid var(--border);background:var(--panel);
+          border-radius:8px;display:grid;grid-template-columns:repeat(4,1fr);overflow:hidden}
+  .cell{padding:18px 20px;position:relative}
+  .cell + .cell{border-left:1px solid var(--border)}
+  .cell .arrow{position:absolute;left:-11px;top:50%;transform:translateY(-50%);
+    width:22px;height:22px;border-radius:50%;background:#1a2129;border:1px solid var(--border);
+    color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:12px;z-index:1}
+  .cell .label{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--muted);
+               text-transform:uppercase}
+  .cell .num{font-size:30px;font-weight:800;margin:6px 0 4px}
+  .cell .cap{color:var(--muted);font-size:12.5px}
+  .cell.final{background:var(--amber-dim)}
+  .cell.final .num{color:var(--amber)}
+  .grid{margin-top:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{position:relative;border:1px solid var(--border);background:var(--panel);
+        border-radius:8px;padding:16px 16px 10px}
+  .rank{position:absolute;top:-11px;left:-11px;width:26px;height:26px;border-radius:50%;
+        background:#f5961d;color:#111;font-weight:800;font-size:13px;
+        display:flex;align-items:center;justify-content:center;z-index:2}
+  .top{display:flex;justify-content:space-between;align-items:baseline}
+  .ticker{font-size:19px;font-weight:800}
+  .price{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px}
+  .name{color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;
+        overflow:hidden;text-overflow:ellipsis}
+  .metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 8px;margin:14px 0 4px}
+  .m .k{color:var(--muted);font-size:11px;font-family:ui-monospace,Menlo,monospace}
+  .m .v{font-weight:700;font-size:13.5px;font-family:ui-monospace,Menlo,monospace;margin-top:2px}
+  .m.right{text-align:right}
+  .amber{color:var(--amber)} .neg{color:var(--red)} .pos{color:var(--green)}
+  .setup{margin:10px 0 2px;display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+       border:1px solid #4a3a17;color:var(--amber);border-radius:999px;padding:3px 8px}
+  .tag.warn{border-color:#5a2430;color:var(--red)}
+  .plan{color:var(--muted);font-family:ui-monospace,Menlo,monospace;font-size:11.5px;margin-top:8px}
+  .plan b{color:var(--text)}
+  canvas{width:100%;height:150px;display:block;margin-top:8px;border-top:1px solid var(--border)}
+  footer{margin-top:26px;color:var(--muted);
+         font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.7}
+  .loading{color:var(--muted);font-family:ui-monospace,Menlo,monospace;padding:40px 0}
+  @media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}
+    .funnel{grid-template-columns:repeat(2,1fr)}
+    .cell:nth-child(3){border-left:0}.cell:nth-child(n+3){border-top:1px solid var(--border)}}
+  @media (max-width:600px){.grid{grid-template-columns:1fr}h1{font-size:32px}
+    header{flex-direction:column}.head-right{text-align:left}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Reverse Template · Stage 4 · Failed Base · Short Score</div>
+      <h1>Short Screen</h1>
+      <p class="sub">Daily technical scan of the Russell 3000 for short candidates, built on
+        Minervini's Trend Template in reverse, Stan Weinstein's Stage 4 decline and
+        William O'Neil's former-leader short setups, ranked by short score.</p>
+    </div>
+    <div class="head-right">
+      <button id="refresh">Refresh results</button>
+      <div class="lastrun" id="lastrun">Last run: —</div>
+    </div>
+  </header>
+
+  <div class="regime" id="regime" hidden></div>
+
+  <section class="funnel" id="funnel">
+    <div class="cell"><div class="label">Universe</div><div class="num" id="f-universe">—</div>
+      <div class="cap">Russell 3000 via IWV holdings</div></div>
+    <div class="cell"><span class="arrow">→</span><div class="label">Trend + RS gates</div>
+      <div class="num" id="f-gated">—</div>
+      <div class="cap">Stage 4 · underperform SPY on 2w/1m/3m</div></div>
+    <div class="cell"><span class="arrow">→</span><div class="label">Short setups</div>
+      <div class="num" id="f-setups">—</div>
+      <div class="cap">failed base / breakdown + liquidity</div></div>
+    <div class="cell final"><span class="arrow">→</span><div class="label">Top ranked</div>
+      <div class="num" id="f-top">—</div>
+      <div class="cap">top 80 by short score</div></div>
+  </section>
+
+  <main class="grid" id="grid"><div class="loading">Loading results…</div></main>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmtPct = (v, signed=true) => (signed && v > 0 ? "+" : "") + v.toFixed(1) + "%";
+const fmtVol = v => v >= 1e6 ? (v/1e6).toFixed(1) + "M" : Math.round(v/1e3) + "K";
+const fmtMoney = v => v >= 1e9 ? "$" + (v/1e9).toFixed(1) + "B" : "$" + Math.round(v/1e6) + "M";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function load() {
+  $("grid").innerHTML = '<div class="loading">Loading results…</div>';
+  try {
+    const res = await fetch("data/results.json?t=" + Date.now());
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    render(await res.json());
+  } catch (e) {
+    $("grid").innerHTML = '<div class="loading">Could not load data/results.json (' +
+      esc(e.message) + '). Run the GitHub Action or scripts/screen.py first.</div>';
+  }
+}
+
+function render(d) {
+  const when = new Date(d.generatedAt);
+  $("lastrun").textContent = "Last run: " + when.toLocaleString(undefined,
+    {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"});
+  $("f-universe").textContent = d.universe.toLocaleString();
+  $("f-gated").textContent = d.gated.toLocaleString();
+  $("f-setups").textContent = d.setups.toLocaleString();
+  $("f-top").textContent = d.results.length.toLocaleString();
+
+  const regime = $("regime");
+  regime.hidden = false;
+  regime.innerHTML =
+    "<b>" + esc(d.regime) + "</b>" +
+    "<span>SPY vs 50DMA <b>" + fmtPct(d.spyVs50dPct) + "</b></span>" +
+    "<span>SPY vs 200DMA <b>" + fmtPct(d.spyVs200dPct) + "</b></span>" +
+    "<span>Universe above 50DMA <b>" + d.pctAbove50d + "%</b></span>" +
+    "<span>above 200DMA <b>" + d.pctAbove200d + "%</b></span>" +
+    "<span>Holdings as of <b>" + esc(d.holdingsAsOf) + "</b></span>";
+
+  $("grid").innerHTML = d.results.map(card).join("") ||
+    '<div class="loading">No short setups passed today — an honestly empty screen.</div>';
+  d.results.forEach(r => drawChart($("chart-" + r.rank), r.chart));
+
+  $("footer").innerHTML =
+    "Criteria: close below falling 50/150/200-day SMA (50 &lt; 150 &lt; 200, 200DMA falling) · " +
+    "at least 25% below the 52-week high · 2-week, 1-month and 3-month returns below SPY · " +
+    "RS percentile ≤ 40 · a named setup (late-stage failed base, head &amp; shoulders, climax top, " +
+    "failed retest of the declining 20DMA, or fresh Stage 4 breakdown) · price above $5 · " +
+    "average dollar volume above $10M · pending-acquisition targets excluded (" +
+    d.dealTargetsExcluded + " tracked). Ranked by short score /100: reverse Minervini template 25 · " +
+    "Weinstein Stage 4 25 · O'Neil former leader 20 · relative weakness 15 · entry quality 15 " +
+    "(extension below the 20DMA, stop distance and room to the 52-week low — extended names are " +
+    "penalised, not chased). Universe: Russell 3000 via iShares IWV holdings (representative " +
+    "sampling, " + esc(d.universeSource) + "); bars: Yahoo Finance daily. " +
+    "Short selling carries theoretically unlimited loss, borrow cost and squeeze risk — " +
+    "check borrow availability and earnings dates before acting. Not financial advice.";
+}
+
+function card(r) {
+  const tags = r.setups.map(s => '<span class="tag">' + esc(s) + "</span>").join("") +
+    (r.extended ? '<span class="tag warn">Extended — wait for rally</span>' : "");
+  const p = r.scoreParts;
+  return '<article class="card">' +
+    '<div class="rank">' + r.rank + "</div>" +
+    '<div class="top"><div class="ticker">' + esc(r.symbol) + '</div>' +
+    '<div class="price">$' + r.price.toFixed(2) + "</div></div>" +
+    '<div class="name">' + esc(r.name) + (r.sector ? " · " + esc(r.sector) : "") + "</div>" +
+    '<div class="metrics">' +
+      metric("52W range", r.rangePos52w + "%") +
+      metric("1M return", fmtPct(r.ret1mPct), r.ret1mPct < 0 ? "neg" : "pos") +
+      metric("Short score", r.score.toFixed(1), "amber", true) +
+      metric("2W excess", fmtPct(r.excess2wPct), r.excess2wPct < 0 ? "neg" : "pos") +
+      metric("RS %ile", r.rsPercentile) +
+      metric("3M excess", fmtPct(r.excess3mPct), r.excess3mPct < 0 ? "neg" : "pos", true) +
+      metric("Avg $ vol", fmtMoney(r.avgDollarVol)) +
+      metric("Template", r.templateChecks + "/8") +
+      metric("Avg vol (3M)", fmtVol(r.avgVol3m), "", true) +
+    "</div>" +
+    '<div class="setup">' + tags + "</div>" +
+    '<div class="plan">Stop <b>$' + r.stop.toFixed(2) + "</b> (+" + r.stopDistPct +
+      '%) · 52W low <b>$' + r.target52wLow.toFixed(2) + "</b> (" + r.roomToLowPct +
+      '% room) · vs 20DMA <b>' + fmtPct(r.dist20Pct) + "</b><br>" +
+      "Score: template " + p.template + " · Stage 4 " + p.weinstein + " · O'Neil " +
+      p.oneil + " · rel. weakness " + p.relWeakness + " · entry " + p.entry + "</div>" +
+    '<canvas id="chart-' + r.rank + '" width="640" height="300"></canvas>' +
+  "</article>";
+}
+function metric(k, v, cls="", right=false) {
+  return '<div class="m' + (right ? " right" : "") + '"><div class="k">' + k +
+    '</div><div class="v ' + cls + '">' + v + "</div></div>";
+}
+
+/* Mini candlestick chart: ~3 months daily, 20DMA (grey) + 50DMA (amber dashed),
+   dotted last-price line with tag, hover crosshair with date/price labels. */
+function drawChart(cv, bars) {
+  if (!cv || !bars || !bars.length) return;
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height, padR = 64, padB = 26, padT = 10;
+  const hi = Math.max(...bars.map(b => b[2])), lo = Math.min(...bars.map(b => b[3]));
+  const span = (hi - lo) || 1, y = p => padT + (hi - p) / span * (H - padT - padB);
+  const step = (W - padR) / bars.length, bw = Math.max(2, step * 0.62);
+  const last = bars[bars.length - 1][4];
+
+  function paint(hover) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = "19px ui-monospace, Menlo, monospace";
+    // price axis
+    ctx.fillStyle = "#8b98a5"; ctx.textAlign = "left";
+    for (let i = 0; i <= 3; i++) {
+      const p = lo + span * i / 3;
+      ctx.fillText(p.toFixed(p < 20 ? 2 : 0), W - padR + 8, y(p) + 6);
+    }
+    // month labels
+    ctx.textAlign = "center";
+    let lastMonth = "";
+    bars.forEach((b, i) => {
+      const mon = b[0].slice(5, 7);
+      if (mon !== lastMonth) {
+        lastMonth = mon;
+        const label = new Date(b[0] + "T00:00:00Z")
+          .toLocaleString("en", {month: "short", timeZone: "UTC"});
+        ctx.fillText(label, i * step + step / 2, H - 4);
+      }
+    });
+    // moving averages
+    [[5, "#5b6b7a", []], [6, "#f5a524", [7, 6]]].forEach(([col, color, dash]) => {
+      ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.setLineDash(dash);
+      ctx.beginPath();
+      bars.forEach((b, i) => {
+        const x = i * step + step / 2;
+        i ? ctx.lineTo(x, y(b[col])) : ctx.moveTo(x, y(b[col]));
+      });
+      ctx.stroke(); ctx.setLineDash([]);
+    });
+    // candles
+    bars.forEach((b, i) => {
+      const x = i * step + step / 2, up = b[4] >= b[1];
+      ctx.strokeStyle = ctx.fillStyle = up ? "#2ebd85" : "#f6465d";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(x, y(b[2])); ctx.lineTo(x, y(b[3])); ctx.stroke();
+      const t = y(Math.max(b[1], b[4])), h = Math.max(2, Math.abs(y(b[1]) - y(b[4])));
+      ctx.fillRect(x - bw / 2, t, bw, h);
+    });
+    // last price line + tag
+    const upDay = last >= bars[bars.length - 1][1];
+    ctx.strokeStyle = upDay ? "#2ebd85" : "#f6465d";
+    ctx.setLineDash([3, 5]); ctx.beginPath();
+    ctx.moveTo(0, y(last)); ctx.lineTo(W - padR, y(last)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = upDay ? "#2ebd85" : "#f6465d";
+    ctx.fillRect(W - padR + 2, y(last) - 13, padR - 4, 26);
+    ctx.fillStyle = "#0a0d10"; ctx.textAlign = "center"; ctx.font = "bold 18px ui-monospace, Menlo, monospace";
+    ctx.fillText(last.toFixed(2), W - padR / 2 + 1, y(last) + 6);
+    // hover crosshair
+    if (hover != null && bars[hover]) {
+      const b = bars[hover], x = hover * step + step / 2;
+      ctx.strokeStyle = "#8b98a5"; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, y(b[4])); ctx.lineTo(W - padR, y(b[4])); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#1a2129";
+      const dl = new Date(b[0] + "T00:00:00Z")
+        .toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "2-digit", timeZone: "UTC"});
+      ctx.fillRect(Math.min(Math.max(x - 52, 0), W - padR - 104), H - padB + 1, 104, 24);
+      ctx.fillStyle = "#f2f4f6"; ctx.font = "17px ui-monospace, Menlo, monospace";
+      ctx.fillText(dl, Math.min(Math.max(x, 52), W - padR - 52), H - 6);
+      ctx.fillStyle = "#1a2129"; ctx.fillRect(W - padR + 2, y(b[4]) - 13, padR - 4, 26);
+      ctx.fillStyle = "#f2f4f6"; ctx.fillText(b[4].toFixed(2), W - padR / 2 + 1, y(b[4]) + 6);
+    }
+  }
+  paint(null);
+  cv.addEventListener("mousemove", e => {
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * W;
+    paint(Math.max(0, Math.min(bars.length - 1, Math.floor(x / step))));
+  });
+  cv.addEventListener("mouseleave", () => paint(null));
+}
+
+$("refresh").addEventListener("click", load);
+load();
+</script>
+</body>
+</html>
