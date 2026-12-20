@@ -18,11 +18,12 @@ Pipeline
 
 Score (100)
 -----------
-Reverse Minervini trend template   25
-Weinstein Stage 4 structure        25
-O'Neil former leader / failed base 20
-Relative weakness vs SPY           15
-Entry quality (anti-extension)     15
+Reverse Minervini trend template   20
+Weinstein Stage 4 structure        15
+O'Neil former leader / failed base 15
+Relative weakness vs SPY           25
+Entry quality (anti-extension)     25
+(Weights rebalanced 2026-12-20 at user request: weakness + entry first.)
 """
 
 import csv
@@ -413,6 +414,14 @@ def score(m, rs_pct):
     rr = m["room_to_low"] / m["stop_dist"] if m["stop_dist"] > 0 else 0
     entry += 4 * clamp(rr / 2.5, 0, 1)                          # room to support
 
+    # Rebalance to final weights: template 20, Weinstein 15, O'Neil 15,
+    # relative weakness 25, entry quality 25 (blocks above sum to
+    # 25/25/20/15/15 before scaling).
+    template *= 20 / 25
+    weinstein *= 15 / 25
+    oneil *= 15 / 20
+    rel *= 25 / 15
+    entry *= 25 / 15
     total = template + weinstein + oneil + rel + entry
     if m["extended"]:
         total -= 8
