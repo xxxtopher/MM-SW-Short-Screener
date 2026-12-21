@@ -208,6 +208,8 @@ def analyse(sym, bars, spy_ac):
     s200_1m = sma(ac, 200, len(ac) - 21)
     s200_3m = sma(ac, 200, len(ac) - 63)
     s150_1m = sma(ac, 150, len(ac) - 21)
+    s150_3m = sma(ac, 150, len(ac) - 63)
+    s50_1m = sma(ac, 50, len(ac) - 21)
     s20_prev = sma(ac, 20, len(ac) - 5)
     year = bars[-252:]
     hi52 = max(b["h"] for b in year)
@@ -327,6 +329,15 @@ def analyse(sym, bars, spy_ac):
     room_to_low = price / lo52 - 1
     extended = dist_20 < -0.10 or (s20 - price) > 3 * a
 
+    # ---- Weinstein Stage 3 (topping, pre-Stage 4) metrics ----
+    dist_150 = price / s150 - 1
+    dist_200 = price / s200 - 1
+    s150_slope_1m = s150 / s150_1m - 1
+    s50_slope_1m = s50 / s50_1m - 1
+    support_50 = min(b["l"] for b in bars[-55:-5])   # topping-range support
+    lower_high = max(b["h"] for b in bars[-20:])
+    trigger_dist = price / support_50 - 1            # >0: above breakdown trigger
+
     return {
         "symbol": sym, "price": price, "bars": bars,
         "s20": s20, "s30": s30, "s50": s50, "s150": s150, "s200": s200,
@@ -343,6 +354,10 @@ def analyse(sym, bars, spy_ac):
         "dist_20": dist_20, "dist_50": dist_50, "atr": a,
         "stop": stop, "stop_dist": stop_dist, "room_to_low": room_to_low,
         "extended": extended,
+        "s150_3m": s150_3m, "dist_150": dist_150, "dist_200": dist_200,
+        "s150_slope_1m": s150_slope_1m, "s50_slope_1m": s50_slope_1m,
+        "support_50": support_50, "lower_high": lower_high,
+        "trigger_dist": trigger_dist,
     }
 
 
@@ -358,6 +373,63 @@ def passes_gates(m, rs_pct):
         and all((m["excess"][k] or 0) < 0 for k in ("2w", "1m", "3m"))
         and rs_pct <= 40
     )
+
+
+def stage3_candidate(m, rs_pct):
+    """Weinstein Stage 3 topping: former Stage 2 leader flattening around a
+    flattening 150DMA (30-week), RS deteriorating, not yet Stage 4."""
+    return (
+        m["price"] > MIN_PRICE
+        and m["avg_dollar_vol"] > MIN_AVG_DOLLAR_VOL
+        and m["prior_advance"] >= 0.40
+        and 15 <= m["peak_age"] <= 189
+        and 0.08 <= m["below_hi"] <= 0.30
+        and -0.10 <= m["dist_150"] <= 0.08
+        and -0.015 <= m["s150_slope_1m"] <= 0.02
+        and m["s150"] > m["s150_3m"]
+        and m["price"] < m["s50"]
+        and m["lower_high"] < m["hi52"] * 0.97
+        and (m["excess"]["1m"] or 0) < 0
+        and (m["excess"]["3m"] or 0) < 0
+        and rs_pct <= 60
+        and m["trigger_dist"] <= 0.12
+    )
+
+
+def stage3_score(m, rs_pct):
+    # Topping structure — 30
+    topping = 8 * clamp(m["prior_advance"] / 1.0, 0, 1)
+    topping += 8 * clamp(1 - abs(m["below_hi"] - 0.175) / 0.125, 0, 1)
+    topping += 7 * clamp(1 - abs(m["dist_150"]) / 0.10, 0, 1)
+    topping += 7 * clamp(1 - abs(m["s150_slope_1m"]) / 0.02, 0, 1)
+    # RS deterioration — 25
+    rs = 8 * clamp(-(m["excess"]["1m"] or 0) / 0.10, 0, 1)
+    rs += 9 * clamp(-(m["excess"]["3m"] or 0) / 0.15, 0, 1)
+    rs += 8 * clamp((60 - rs_pct) / 60, 0, 1)
+    # Distribution — 20
+    dist = 12 * clamp((m["dist_ratio"] - 0.8) / 0.8, 0, 1)
+    dist += 8 * clamp((1 - m["lower_high"] / m["hi52"]) / 0.15, 0, 1)
+    # Breakdown-trigger proximity / entry — 25
+    entry = 12 * clamp(1 - max(m["trigger_dist"], 0) / 0.12, 0, 1)
+    stop_dist = m["lower_high"] * 1.01 / m["price"] - 1
+    entry += 7 * clamp((0.15 - stop_dist) / 0.10, 0, 1)
+    entry += 6 * clamp(m["room_to_low"] / 0.40, 0, 1)
+    total = topping + rs + dist + entry
+    if m["extended"]:
+        total -= 8
+    tags = ["Stage 3 top", "Lower high"]
+    if m["dist_ratio"] >= 1.2:
+        tags.append("Distribution")
+    if m["trigger_dist"] <= 0:
+        tags.append("Trigger hit — Stage 4 entry")
+    elif m["trigger_dist"] <= 0.05:
+        tags.append("Near trigger")
+    if abs(m["s150_slope_1m"]) <= 0.005:
+        tags.append("150DMA flat")
+    return total, {
+        "topping": round(topping, 1), "rsDeterioration": round(rs, 1),
+        "distribution": round(dist, 1), "entry": round(entry, 1),
+    }, tags
 
 
 def score(m, rs_pct):
@@ -484,6 +556,19 @@ def main():
     setups.sort(key=lambda m: -m["score"])
     top = setups[:TOP_N]
 
+    # Stage 3 topping watchlist — excludes anything already through the
+    # Stage 4 gates, so the two lists never duplicate a name.
+    gated_syms = {m["symbol"] for m in gated}
+    stage3 = []
+    for sym, m in analysed.items():
+        if sym in deal_targets or sym in gated_syms:
+            continue
+        if stage3_candidate(m, m["rs_pct"]):
+            m["s3_score"], m["s3_parts"], m["s3_tags"] = stage3_score(m, m["rs_pct"])
+            stage3.append(m)
+    stage3.sort(key=lambda m: -m["s3_score"])
+    stage3_top = stage3[:40]
+
     # Market regime (O'Neil: shorts belong in a bear/correction tape)
     spy_s200 = sma(spy_ac, 200)
     spy_s50 = sma(spy_ac, 50)
@@ -541,6 +626,37 @@ def main():
             "chart": chart_bars(m),
         })
 
+    stage3_results = []
+    for rank, m in enumerate(stage3_top, 1):
+        stage3_results.append({
+            "rank": rank,
+            "symbol": m["symbol"],
+            "name": meta[m["symbol"]]["name"],
+            "sector": meta[m["symbol"]]["sector"],
+            "price": round(m["price"], 2),
+            "score": round(m["s3_score"], 1),
+            "scoreParts": m["s3_parts"],
+            "setups": m["s3_tags"],
+            "extended": m["extended"],
+            "rangePos52w": round(100 * m["range_pos"]),
+            "belowHigh52wPct": round(100 * m["below_hi"], 1),
+            "ret1mPct": round(100 * (m["rets"]["1m"] or 0), 1),
+            "excess2wPct": round(100 * (m["excess"]["2w"] or 0), 1),
+            "excess3mPct": round(100 * (m["excess"]["3m"] or 0), 1),
+            "rsPercentile": round(m["rs_pct"]),
+            "dist20Pct": round(100 * m["dist_20"], 1),
+            "dist150Pct": round(100 * m["dist_150"], 1),
+            "avgVol3m": round(m["avg_vol_3m"]),
+            "avgDollarVol": round(m["avg_dollar_vol"]),
+            "trigger": round(m["support_50"], 2),
+            "triggerDistPct": round(100 * m["trigger_dist"], 1),
+            "stop": round(m["lower_high"] * 1.01, 2),
+            "stopDistPct": round(100 * (m["lower_high"] * 1.01 / m["price"] - 1), 1),
+            "target52wLow": round(m["lo52"], 2),
+            "roomToLowPct": round(100 * m["room_to_low"], 1),
+            "chart": chart_bars(m),
+        })
+
     payload = {
         "generatedAt": started.isoformat(),
         "holdingsAsOf": holdings_as_of,
@@ -557,12 +673,22 @@ def main():
         "pctAbove50d": round(100 * above50 / n),
         "pctAbove200d": round(100 * above200 / n),
         "results": results,
+        "stage3": {
+            "gated": len(stage3),
+            "setups": len(stage3),
+            "results": stage3_results,
+        },
     }
     os.makedirs(DATA, exist_ok=True)
     with open(os.path.join(DATA, "results.json"), "w") as f:
         json.dump(payload, f)
     print(f"Done: universe {len(universe)} -> gates {len(gated)} -> setups {len(setups)} "
-          f"-> top {len(results)} | regime: {regime}")
+          f"-> top {len(results)} | Stage 3 topping: {len(stage3)} -> top {len(stage3_results)} "
+          f"| regime: {regime}")
+    for r in stage3_results[:10]:
+        print(f"  S3 #{r['rank']} {r['symbol']} score {r['score']} "
+              f"trigger ${r['trigger']} ({r['triggerDistPct']:+.1f}%) "
+              f"vs150DMA {r['dist150Pct']:+.1f}% {'/'.join(r['setups'])}")
     for r in results[:15]:
         print(f"  #{r['rank']} {r['symbol']} score {r['score']} "
               f"{'/'.join(r['setups'])} stop +{r['stopDistPct']}%"
