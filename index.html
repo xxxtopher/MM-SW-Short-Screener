@@ -43,6 +43,9 @@
   .cell .cap{color:var(--muted);font-size:12.5px}
   .cell.final{background:var(--amber-dim)}
   .cell.final .num{color:var(--amber)}
+  .tabs{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap}
+  .tab{background:transparent;color:var(--muted);border:1px solid var(--border)}
+  .tab.active{background:var(--amber);color:#111;border-color:var(--amber)}
   .grid{margin-top:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
   .card{position:relative;border:1px solid var(--border);background:var(--panel);
         border-radius:8px;padding:16px 16px 10px}
@@ -94,18 +97,23 @@
 
   <div class="regime" id="regime" hidden></div>
 
+  <div class="tabs">
+    <button class="tab active" id="tab-stage4">Stage 4 shorts</button>
+    <button class="tab" id="tab-stage3">Stage 3 topping — pre-Stage 4 watch</button>
+  </div>
+
   <section class="funnel" id="funnel">
     <div class="cell"><div class="label">Universe</div><div class="num" id="f-universe">—</div>
       <div class="cap">Russell 3000 via IWV holdings</div></div>
     <div class="cell"><span class="arrow">→</span><div class="label">Trend + RS gates</div>
       <div class="num" id="f-gated">—</div>
-      <div class="cap">Stage 4 · underperform SPY on 2w/1m/3m</div></div>
-    <div class="cell"><span class="arrow">→</span><div class="label">Short setups</div>
+      <div class="cap" id="cap-gated">Stage 4 · underperform SPY on 2w/1m/3m</div></div>
+    <div class="cell"><span class="arrow">→</span><div class="label" id="label-setups">Short setups</div>
       <div class="num" id="f-setups">—</div>
-      <div class="cap">failed base / breakdown + liquidity</div></div>
+      <div class="cap" id="cap-setups">failed base / breakdown + liquidity</div></div>
     <div class="cell final"><span class="arrow">→</span><div class="label">Top ranked</div>
       <div class="num" id="f-top">—</div>
-      <div class="cap">top 80 by short score</div></div>
+      <div class="cap" id="cap-top">top 80 by short score</div></div>
   </section>
 
   <main class="grid" id="grid"><div class="loading">Loading results…</div></main>
@@ -133,14 +141,30 @@ async function load() {
   }
 }
 
+let DATA = null, MODE = "stage4";
 function render(d) {
+  DATA = d;
+  renderMode();
+}
+function renderMode() {
+  const d = DATA; if (!d) return;
+  const s3 = MODE === "stage3";
+  const list = s3 ? ((d.stage3 || {}).results || []) : d.results;
+  $("tab-stage4").classList.toggle("active", !s3);
+  $("tab-stage3").classList.toggle("active", s3);
   const when = new Date(d.generatedAt);
   $("lastrun").textContent = "Last run: " + when.toLocaleString(undefined,
     {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"});
   $("f-universe").textContent = d.universe.toLocaleString();
-  $("f-gated").textContent = d.gated.toLocaleString();
-  $("f-setups").textContent = d.setups.toLocaleString();
-  $("f-top").textContent = d.results.length.toLocaleString();
+  $("f-gated").textContent = (s3 ? (d.stage3 || {}).gated || 0 : d.gated).toLocaleString();
+  $("f-setups").textContent = (s3 ? (d.stage3 || {}).setups || 0 : d.setups).toLocaleString();
+  $("f-top").textContent = list.length.toLocaleString();
+  $("cap-gated").textContent = s3 ? "Stage 3 top · flattening 150DMA · RS deteriorating"
+                                  : "Stage 4 · underperform SPY on 2w/1m/3m";
+  $("label-setups").textContent = s3 ? "Topping setups" : "Short setups";
+  $("cap-setups").textContent = s3 ? "lower high + distribution + near trigger"
+                                   : "failed base / breakdown + liquidity";
+  $("cap-top").textContent = s3 ? "top 40 by topping score" : "top 80 by short score";
 
   const regime = $("regime");
   regime.hidden = false;
@@ -152,11 +176,21 @@ function render(d) {
     "<span>above 200DMA <b>" + d.pctAbove200d + "%</b></span>" +
     "<span>Holdings as of <b>" + esc(d.holdingsAsOf) + "</b></span>";
 
-  $("grid").innerHTML = d.results.map(card).join("") ||
-    '<div class="loading">No short setups passed today — an honestly empty screen.</div>';
-  d.results.forEach(r => drawChart($("chart-" + r.rank), r.chart));
+  $("grid").innerHTML = list.map(r => card(r, s3)).join("") ||
+    '<div class="loading">Nothing passed today — an honestly empty screen.</div>';
+  list.forEach(r => drawChart($("chart-" + r.rank), r.chart));
 
-  $("footer").innerHTML =
+  $("footer").innerHTML = s3 ?
+    "Stage 3 criteria: former leader (prior advance ≥40%, 52-week high 3–39 weeks ago), " +
+    "8–30% below the high, within −10%/+8% of a flattening 150DMA (30-week) that was rising " +
+    "3 months ago, below the 50DMA, lower high, underperforming SPY on 1m/3m, RS percentile ≤ 60, " +
+    "within 12% above topping-range support (the breakdown trigger), price above $5, average " +
+    "dollar volume above $10M, pending-acquisition targets excluded, and not already through " +
+    "the Stage 4 gates. Topping score /100: topping structure 30 · RS deterioration 25 · " +
+    "distribution 20 · trigger proximity/entry 25. These are watchlist names, not shorts yet — " +
+    "the trade triggers on a break of support into Stage 4, ideally confirmed by a failed " +
+    "retest; a reclaim of the lower high invalidates the top. Not financial advice."
+    :
     "Criteria: close below falling 50/150/200-day SMA (50 &lt; 150 &lt; 200, 200DMA falling) · " +
     "at least 25% below the 52-week high · 2-week, 1-month and 3-month returns below SPY · " +
     "RS percentile ≤ 40 · a named setup (late-stage failed base, head &amp; shoulders, climax top, " +
@@ -171,7 +205,7 @@ function render(d) {
     "check borrow availability and earnings dates before acting. Not financial advice.";
 }
 
-function card(r) {
+function card(r, s3) {
   const tags = r.setups.map(s => '<span class="tag">' + esc(s) + "</span>").join("") +
     (r.extended ? '<span class="tag warn">Extended — wait for rally</span>' : "");
   const p = r.scoreParts;
@@ -183,20 +217,27 @@ function card(r) {
     '<div class="metrics">' +
       metric("52W range", r.rangePos52w + "%") +
       metric("1M return", fmtPct(r.ret1mPct), r.ret1mPct < 0 ? "neg" : "pos") +
-      metric("Short score", r.score.toFixed(1), "amber", true) +
+      metric(s3 ? "Topping score" : "Short score", r.score.toFixed(1), "amber", true) +
       metric("2W excess", fmtPct(r.excess2wPct), r.excess2wPct < 0 ? "neg" : "pos") +
       metric("RS %ile", r.rsPercentile) +
       metric("3M excess", fmtPct(r.excess3mPct), r.excess3mPct < 0 ? "neg" : "pos", true) +
       metric("Avg $ vol", fmtMoney(r.avgDollarVol)) +
-      metric("Template", r.templateChecks + "/8") +
+      (s3 ? metric("Below high", r.belowHigh52wPct + "%")
+          : metric("Template", r.templateChecks + "/8")) +
       metric("Avg vol (3M)", fmtVol(r.avgVol3m), "", true) +
     "</div>" +
     '<div class="setup">' + tags + "</div>" +
-    '<div class="plan">Stop <b>$' + r.stop.toFixed(2) + "</b> (+" + r.stopDistPct +
-      '%) · 52W low <b>$' + r.target52wLow.toFixed(2) + "</b> (" + r.roomToLowPct +
-      '% room) · vs 20DMA <b>' + fmtPct(r.dist20Pct) + "</b><br>" +
-      "Score: template " + p.template + " · Stage 4 " + p.weinstein + " · O'Neil " +
-      p.oneil + " · rel. weakness " + p.relWeakness + " · entry " + p.entry + "</div>" +
+    (s3
+      ? '<div class="plan">Trigger <b>$' + r.trigger.toFixed(2) + "</b> (" +
+        fmtPct(r.triggerDistPct) + ' away) · stop above lower high <b>$' + r.stop.toFixed(2) +
+        "</b> (+" + r.stopDistPct + '%) · vs 150DMA <b>' + fmtPct(r.dist150Pct) + "</b><br>" +
+        "Score: topping " + p.topping + " · RS deterioration " + p.rsDeterioration +
+        " · distribution " + p.distribution + " · entry " + p.entry + "</div>"
+      : '<div class="plan">Stop <b>$' + r.stop.toFixed(2) + "</b> (+" + r.stopDistPct +
+        '%) · 52W low <b>$' + r.target52wLow.toFixed(2) + "</b> (" + r.roomToLowPct +
+        '% room) · vs 20DMA <b>' + fmtPct(r.dist20Pct) + "</b><br>" +
+        "Score: template " + p.template + " · Stage 4 " + p.weinstein + " · O'Neil " +
+        p.oneil + " · rel. weakness " + p.relWeakness + " · entry " + p.entry + "</div>") +
     '<canvas id="chart-' + r.rank + '" width="640" height="300"></canvas>' +
   "</article>";
 }
@@ -292,6 +333,8 @@ function drawChart(cv, bars) {
 }
 
 $("refresh").addEventListener("click", load);
+$("tab-stage4").addEventListener("click", () => { MODE = "stage4"; renderMode(); });
+$("tab-stage3").addEventListener("click", () => { MODE = "stage3"; renderMode(); });
 load();
 </script>
 </body>

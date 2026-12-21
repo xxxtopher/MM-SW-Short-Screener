@@ -24,6 +24,20 @@ least one named setup. Pending-acquisition targets are excluded (Kresmion +
 AlphaRank merger-arb boards) — deal-pinned stocks are merger arbitrage, not
 short setups.
 
+## Stage 3 topping watch (pre-Stage 4)
+
+Stage 4 breakdowns can be late — the first leg down is often already gone.
+The **Stage 3 topping** tab screens former Stage 2 leaders that are topping
+and may enter Stage 4: prior advance ≥40%, 52-week high 3–39 weeks ago,
+8–30% below the high, within −10%/+8% of a flattening 150DMA (30-week) that
+was rising 3 months ago, below the 50DMA, lower high, underperforming SPY
+on 1m/3m, RS percentile ≤ 60, within 12% above topping-range support, same
+liquidity/deal exclusions, and not already through the Stage 4 gates.
+Topping score /100: topping structure 30 · RS deterioration 25 ·
+distribution 20 · trigger proximity/entry 25. Top 40 shown with the
+breakdown trigger (support) and invalidation stop above the lower high.
+Watchlist, not shorts yet — the trade triggers on the support break.
+
 The header regime line follows O'Neil's rule that shorts belong in a bear /
 correction tape: `SHORTS FAVOURED` / `SELECTIVE` / `AVOID — uptrend tape`.
 
